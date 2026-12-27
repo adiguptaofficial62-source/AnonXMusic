@@ -35,6 +35,18 @@ def start_health_server():
     logger.info(f"Health-check server listening on 0.0.0.0:{port}")
 
 
+def save_env_cookies():
+    content = os.environ.get("YOUTUBE_COOKIES")
+    if not content:
+        return
+    if "\n" not in content and "\\n" in content:
+        content = content.replace("\\n", "\n")
+    os.makedirs("anony/cookies", exist_ok=True)
+    with open("anony/cookies/cookies.txt", "w", encoding="utf-8") as fw:
+        fw.write(content if content.endswith("\n") else content + "\n")
+    logger.info("Cookies saved from YOUTUBE_COOKIES env var.")
+
+
 async def idle():
     loop = asyncio.get_running_loop()
     stop_event = asyncio.Event()
@@ -54,6 +66,7 @@ async def idle():
 
 async def main():
     start_health_server()
+    save_env_cookies()
     await db.connect()
     await app.boot()
     await userbot.boot()
