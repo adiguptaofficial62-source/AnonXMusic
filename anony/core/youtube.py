@@ -22,10 +22,11 @@ class DummyLogger:
         pass
 
     def warning(self, msg):
-        pass
+        logger.warning(f"yt-dlp: {msg}")
 
     def error(self, msg):
-        pass
+        logger.error(f"yt-dlp: {msg}")
+
 
 class YouTube:
     def __init__(self):
@@ -37,12 +38,12 @@ class YouTube:
         self.regex = re.compile(
             r"(https?://)?(www\.|m\.|music\.)?"
             r"(youtube\.com/(watch\?v=|shorts/|playlist\?list=)|youtu\.be/)"
-            r"([A-Za-z0-9_-]{11}|PL[A-Za-z0-9_-]+)([&?][^\s]*)?"
+            r"([A-Za-z0-9_-]{11}|PL[A-Za-z0-9_-]+)"
         )
         self.iregex = re.compile(
-            r"https?://(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)"
-            r"(?!/(watch\?v=[A-Za-z0-9_-]{11}|shorts/[A-Za-z0-9_-]{11}"
-            r"|playlist\?list=PL[A-Za-z0-9_-]+|[A-Za-z0-9_-]{11}))\S*"
+            r"^(https?://)?(www\.|m\.|music\.)?"
+            r"(youtube\.com/playlist\?list=|youtu\.be/.*[?&]list=)"
+            r"([a-zA-Z0-9_-]+)"
         )
 
     def get_cookies(self):
@@ -80,7 +81,8 @@ class YouTube:
         try:
             _search = VideosSearch(query, limit=1, with_live=False)
             results = await _search.next()
-        except Exception:
+        except Exception as ex:
+            logger.error(f"YouTube search failed for {query!r}: {ex}")
             return None
         if results and results["result"]:
             data = results["result"][0]
@@ -116,8 +118,8 @@ class YouTube:
                     video=video,
                 )
                 tracks.append(track)
-        except Exception:
-            pass
+        except Exception as ex:
+            logger.error(f"Playlist extraction failed for {url}: {ex}")
         return tracks
 
     async def download(self, video_id: str, video: bool = False) -> str | None:
@@ -131,10 +133,10 @@ class YouTube:
         cookie = self.get_cookies()
         base_opts = {
             "outtmpl": "downloads/%(id)s.%(ext)s",
-            "quiet": True,
+            "quiet": False,
             "noplaylist": True,
             "geo_bypass": True,
-            "no_warnings": True,
+            "no_warnings": False,
             "overwrites": False,
             "logger": DummyLogger(),
             "nocheckcertificate": True,
@@ -158,11 +160,13 @@ class YouTube:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 try:
                     ydl.download([url])
-                except (yt_dlp.utils.DownloadError, yt_dlp.utils.ExtractorError):
+                except (yt_dlp.utils.DownloadError, yt_dlp.utils.ExtractorError) as ex:
+                    logger.error(f"Download failed for {url}: {ex}")
                     return None
                 except Exception as ex:
-                    logger.warning("Download failed: %s", ex)
+                    logger.error(f"Download failed for {url}: {ex}")
                     return None
             return filename
 
         return await asyncio.to_thread(_download)
+
